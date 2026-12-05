@@ -9,7 +9,7 @@ if errorlevel 1 goto problem
 ".venv-koty\Scripts\python.exe" -c "import tkinter,laspy,lazrs,matplotlib,sklearn,pyproj,requests,scipy,shapely,playwright; from shapely import constrained_delaunay_triangles" >nul 2>nul
 if errorlevel 1 ".venv-koty\Scripts\python.exe" -m pip install -r requirements-koty.txt
 if errorlevel 1 goto problem
-".venv-koty\Scripts\python.exe" roof_koty.py
+start "" ".venv-koty\Scripts\pythonw.exe" studio.py %*
 if not errorlevel 1 exit /b 0
 :problem
 echo Spustenie zlyhalo. Skontrolujte instalaciu Pythonu 3.11 alebo novsieho a internet.
