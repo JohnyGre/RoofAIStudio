@@ -1,8 +1,8 @@
 # RoofAIStudio • Adresa až po ZIP
 
-Spustite **Spustit.cmd** na Windows s Pythonom 3.11 alebo novším a Microsoft Edge. Pri prvom spustení sa vytvorí vlastné prostredie. Internet je potrebný na získanie bodov a stiahnutie závislostí.
+Spustite **Spustit.cmd** na Windows s Pythonom 3.11 alebo novším a Google Chrome. Pri prvom spustení sa vytvorí vlastné prostredie. Internet je potrebný na získanie bodov a stiahnutie závislostí.
 
-Zadajte celú slovenskú adresu a kliknite na **Objednať a vytvoriť ZIP**. Aplikácia v Mapke vyberá produkt Mračno bodov 2.0, nastaví účel 3D modelovanie a zobrazovanie, zaznačí okolie adresy, potvrdí licenčné podmienky a klikne na odoslanie. Spustením objednávky poverujete aplikáciu týmito krokmi. Pri vypršaní prihlásenia môže portál vyžadovať ručné prihlásenie v otvorenom Edge. Ak formulár druhý cyklus neponúka, objednávka sa zastaví.
+Zadajte celú slovenskú adresu a kliknite na **Objednať a vytvoriť ZIP**. Aplikácia v Mapke vyberá produkt Mračno bodov 2.0, nastaví účel 3D modelovanie a zobrazovanie, zaznačí okolie adresy, potvrdí licenčné podmienky a klikne na odoslanie. Spustením objednávky poverujete aplikáciu týmito krokmi. Pri vypršaní prihlásenia môže portál vyžadovať ručné prihlásenie v otvorenom Chrome. Ak formulár druhý cyklus neponúka, objednávka sa zastaví.
 
 Gmail použije existujúce GMAIL_APP_PASSWORD. E-mail sa načíta z GMAIL_USER alebo GMAIL_EMAIL, naposledy použitej adresy alebo z pôvodného nastavenia tools/gmail_monitor.py v tomto repozitári. Pri úspešnom prihlásení sa lokálne uloží iba adresa schránky. Heslo aplikácie možno zadať aj priamo do maskovaného poľa pre jeden beh.
 
