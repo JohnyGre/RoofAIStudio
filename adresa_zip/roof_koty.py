@@ -1,6 +1,7 @@
 """RoofAIStudio: lokálny pracovný postup adresa → mračno → kóty."""
 import ast
-import json
+import unicodedata
+from html.parser import HTMLParser
 import os
 import zipfile
 import queue
@@ -44,11 +45,45 @@ def package(out,target):
         if archive.testzip():raise ValueError("Kontrola ZIP zlyhala.")
 
 
+class AddressText(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.parts=[]
+    def handle_data(self,text):
+        self.parts.append(text)
+
+
+def registry_point(address):
+    # OMA exposes the complete streetnumber and WGS84 coordinates on a house page.
+    parts=[x.strip() for x in address.split(",") if x.strip()]
+    if len(parts)!=2:return None
+    match=re.fullmatch(r"(.+?)\s+(?:(\d+)/)?(\d+[a-zA-Z]?)",parts[0])
+    if not match:return None
+    street,inventory,number=match.groups()
+    def slug(text):
+        plain=unicodedata.normalize("NFKD",text).encode("ascii","ignore").decode().lower()
+        return re.sub(r"[^a-z0-9]+","-",plain).strip("-")
+    url=f"https://{slug(parts[1])}.oma.sk/u/{slug(street)}/{number.upper()}"
+    resp=requests.get(url,timeout=15)
+    if resp.status_code!=200:return None
+    doc=AddressText();doc.feed(resp.text);txt=" ".join(" ".join(doc.parts).split())
+    guard=r"streetnumber:\s*"+(re.escape(inventory) if inventory else r"\d+")+r"[ /]+"+re.escape(number)+r"\b"
+    if not re.search(guard,txt,re.I):return None
+    coords=re.search(r"lon:\s*([0-9.]+)\s*,\s*lat:\s*([0-9.]+)",txt,re.I)
+    if coords:return float(coords[2]),float(coords[1])
+    return None
+
+
 def locate(address,gps):
     if gps.strip():
         lat,lon=map(float,gps.split(","))
     else:
         address=re.sub(r"\b\d{3}\s?\d{2}\b","",address).strip()
+        try:
+            point=registry_point(address)
+        except requests.RequestException:
+            point=None
+        if point and 47<point[0]<50 and 16<point[1]<23:return point
         r=requests.get("https://nominatim.openstreetmap.org/search",params=dict(q=address,countrycodes="sk",format="jsonv2",addressdetails=1,limit=5),headers={"User-Agent":"RoofAIStudio/3 Slovak roof measurement"},timeout=20)
         r.raise_for_status()
         requested=set(re.findall(r"(?<!\w)\d+[a-zA-Z]?(?!\w)",address.casefold()))
