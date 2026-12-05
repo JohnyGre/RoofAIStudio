@@ -154,7 +154,7 @@ class Window:
                     settings=Path.home()/".roof_ai_studio"/"koty-gmail.txt"
                     settings.parent.mkdir(parents=True,exist_ok=True)
                     settings.write_text(account,encoding="utf-8")
-                    browser=open_export(lat,lon,account,log)
+                    browser=open_export(lat,lon,account,log,self.stop)
                     def check(paths):
                         nonlocal found
                         found=building(paths,lat,lon)
