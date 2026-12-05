@@ -109,7 +109,28 @@ def export_model(found,folder,address,log):
             h["typ"]="okraj plochej časti" if faces[js[0]]["sklon"]<4.6 else ("odkvap (odhad)" if abs(d[2])/max(line.length,.001)<.15 else "šikmý okraj")
     overlap=max(0.,sum(p.area for p in polygons)-unary_union(polygons).area)
     log(f"Prekryv pôdorysov {overlap:.1f} m². Vonkajšie okraje sú odvodené z bodov.")
-    model=dict(adresa=address,zaciatok=origin,subory=used,pocet_bodov=len(points),prekryv_podorysov_m2=overlap,polygony=faces,hrany=edges,priesecnice=seams)
+    from itertools import combinations
+    from shapely.ops import polygonize
+    boundaries=[p.boundary for p in polygons]
+    for i,j in combinations(range(len(polygons)),2):
+        shared=polygons[i].intersection(polygons[j])
+        if shared.area<1e-7:continue
+        a,b,c=fit[i]-fit[j];normal=np.array([a,b])
+        norm=np.linalg.norm(normal)
+        if norm<1e-8:continue
+        midpoint=np.array(shared.centroid.coords[0])
+        center=midpoint-normal*(midpoint@normal+c)/norm**2
+        x0,y0,x1,y1=shared.bounds
+        tangent=np.array([-b,a])*max(1,np.hypot(x1-x0,y1-y0))/norm
+        boundaries.append(LineString([center-tangent,center+tangent]))
+    upper_area=0.
+    for cell in polygonize(unary_union(boundaries)):
+        point=cell.representative_point()
+        covering=[i for i,p in enumerate(polygons) if p.covers(point)]
+        if covering:
+            roof=max(covering,key=lambda i:fit[i]@[point.x,point.y,1])
+            upper_area+=cell.area*np.sqrt(1+fit[roof][:2]@fit[roof][:2])
+    model=dict(adresa=address,zaciatok=origin,subory=used,pocet_bodov=len(points),horny_povrch_m2=upper_area,prekryv_podorysov_m2=overlap,polygony=faces,hrany=edges,priesecnice=seams)
     (folder/"model.json").write_text(json.dumps(model,ensure_ascii=False,indent=2),encoding="utf-8")
     (folder/"strecha.obj").write_text("\n".join(obj)+"\n",encoding="utf-8")
     with (folder/"hrany.csv").open("w",newline="",encoding="utf-8-sig") as f:
@@ -131,7 +152,7 @@ def export_model(found,folder,address,log):
                 lines=[face["id"],f"Sklon {face['sklon']:.1f}°",f"Šikmá plocha {face['plocha']:.2f} m²",f"Obvod {face['obvod']:.2f} m","", "Hrana     Dĺžka po streche"]
                 lines += [f"{h['id']}    {h['dlzka_3d']:.2f} m    {h['typ']}" for h in edges if h["id"] in ids]
             else:
-                lines=["Pracovné zameranie",f"{len(points)} bodov budovy",f"{len(faces)} polygónov",f"Súčet plôch {sum(s['plocha'] for s in faces):.1f} m²","", "Detail každej plochy je","na nasledujúcich stranách."]
+                lines=["Pracovné zameranie",f"{len(points)} bodov budovy",f"{len(faces)} polygónov",f"Súčet plôch {sum(s['plocha'] for s in faces):.1f} m²",f"Horný povrch {upper_area:.1f} m²",f"Prekryv v pôdoryse {overlap:.1f} m²","", "Detail každej plochy je","na nasledujúcich stranách."]
             fig.text(.71,.81,"\n".join(lines),va="top",fontsize=min(11,390/max(35,len(lines))),linespacing=1.5)
             fig.text(.06,.045,"Zdroj bodov: "+", ".join(used)[:120]+"\nObvod je odhad z LiDAR. Pred objednávkou over okraje, presahy a napojenia.",fontsize=8)
             pdf.savefig(fig)
