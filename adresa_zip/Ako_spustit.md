@@ -1,0 +1,11 @@
+# RoofAIStudio • Adresa až po ZIP
+
+Spustite **Spustit.cmd** na Windows s Pythonom 3.11 alebo novším a Microsoft Edge. Pri prvom spustení sa vytvorí vlastné prostredie. Internet je potrebný na získanie bodov a stiahnutie závislostí.
+
+Zadajte celú slovenskú adresu a kliknite na **Objednať a vytvoriť ZIP**. Aplikácia v Mapke vyberá produkt Mračno bodov 2.0, nastaví účel 3D modelovanie a zobrazovanie, zaznačí okolie adresy, potvrdí licenčné podmienky a klikne na odoslanie. Spustením objednávky poverujete aplikáciu týmito krokmi. Pri vypršaní prihlásenia môže portál vyžadovať ručné prihlásenie v otvorenom Edge. Ak formulár druhý cyklus neponúka, objednávka sa zastaví.
+
+Gmail použije existujúce GMAIL_APP_PASSWORD. E-mail sa načíta z GMAIL_USER alebo GMAIL_EMAIL, naposledy použitej adresy alebo z pôvodného nastavenia tools/gmail_monitor.py v tomto repozitári. Pri úspešnom prihlásení sa lokálne uloží iba adresa schránky. Heslo aplikácie možno zadať aj priamo do maskovaného poľa pre jeden beh.
+
+Program sleduje nové správy od okamihu pred objednávkou a sťahuje odkazy poskytovateľa. Overí pokrytie domu bodmi budov. Výsledkom je ZIP v priečinku RoofAI-zakazky v domovskom priečinku. Obsahuje kótovaný PDF výkres, Blender OBJ, výkaz hrán CSV, model JSON a pri online objednávke prijaté LAZ. Ak máte export z Mapky už stiahnutý, použite tlačidlo Vybrať ZIP / LAZ. Pri nejednoznačnej adrese pomôže GPS bod na streche.
+
+Geometria a kótovanie sú vlastná implementácia založená na priesečniciach rovín. Údaje v PDF sú odhady z LiDAR. Ak model obsahuje viac výškových úrovní, v model.json skontrolujte prekryv pôdorysov pred použitím súčtu plôch na objednávku materiálu.
