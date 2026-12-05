@@ -110,6 +110,8 @@ class Window:
         for i,(label,value) in enumerate([("Adresa domu",""),("GPS (voliteľné)",""),("Gmail pre export",default_account()),("Heslo aplikácie Gmail","")],1):
             ttk.Label(frame,text=label).grid(row=i,column=0,sticky="w",padx=(0,14))
             entry=ttk.Entry(frame,show="*" if i==4 else "");entry.insert(0,value);entry.grid(row=i,column=1,sticky="ew",pady=3);fields.append(entry)
+        self.flat=tk.BooleanVar(value=False)
+        ttk.Checkbutton(frame,text='Plochá strecha s atikou',variable=self.flat).grid(row=8,column=0,sticky='w')
         self.fields=fields
         self.source=tk.StringVar(value="Zdroj: nový výrez z Mapky")
         ttk.Label(frame,textvariable=self.source).grid(row=5,column=0,columnspan=2,sticky="w",pady=8)
@@ -140,8 +142,8 @@ class Window:
         if not addr or (not self.files and not(account and password)):
             messagebox.showinfo("Zameranie","Zadaj adresu. Pri priamom príjme vyplň Gmail a jeho heslo aplikácie alebo vyber lokálne LAZ.");return
         self.stop.clear();self.go.state(["disabled"]);self.log.delete("1.0","end")
-        threading.Thread(target=self.work,args=(addr,gps,account,password,self.files.copy()),daemon=True).start()
-    def work(self,address,gps,account,password,files):
+        threading.Thread(target=self.work,args=(addr,gps,account,password,self.files.copy(),self.flat.get()),daemon=True).start()
+    def work(self,address,gps,account,password,files,flat=False):
         log=lambda s:self.events.put(("log",s))
         result=None;browser=None
         try:
@@ -176,7 +178,12 @@ class Window:
                 if not found:raise ValueError("Pri adrese nie je dosť bodov budovy triedy 6. Over GPS a rozsah výrezu.")
                 if self.stop.is_set():raise ValueError("Zastavené.")
                 log(f"Vybraných {len(found[0])} bodov. Počítam roviny, hrany a kóty…")
-                out=stage/"vysledky";export_model(found,out,address,log)
+                out=stage/"vysledky"
+                if flat:
+                    from plocha_strecha import export_flat
+                    export_flat(found,out,address,log)
+                else:
+                    export_model(found,out,address,log)
                 if (stage/"prijem").exists():
                     dest=out/"mracno";dest.mkdir()
                     for i,f in enumerate(files):f.replace(dest/f"{i}_{f.name}")
