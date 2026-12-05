@@ -180,7 +180,7 @@ CLOUD = re.compile(r"mra[čc]n[áao]\s+bodov", re.I)
 
 
 def second_cycle_product(page):
-    item = visible(page.get_by_role("radio", name=MB2)) or visible(page.get_by_text(MB2))
+    item = visible(page.get_by_role("radio", name=MB2)) or visible(page.locator("label,mat-radio-button,mat-option,button,[role=option]").filter(has_text=MB2))
     if item is not None:
         return item
     # Some forms label both products alike, with the cycle only on the group.
