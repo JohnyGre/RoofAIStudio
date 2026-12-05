@@ -168,13 +168,79 @@ def mark_area(page,lat):
         page.mouse.dblclick(x-radius,y+radius)
 
 
-def submit_order(page,lat,account):
-    product=page.get_by_role("radio",name=MB2)
-    if product.count():
-        product.first.check()
-    else:
-        page.get_by_text(MB2).first.click(timeout=15000)
+def visible(locator):
+    for item in locator.all():
+        if item.is_visible():
+            return item
+    return None
+
+
+CYCLE = re.compile(r"^(?:2\.|II\.)\s*cyklus\b", re.I)
+CLOUD = re.compile(r"mra[čc]n[áao]\s+bodov", re.I)
+
+
+def second_cycle_product(page):
+    item = visible(page.get_by_role("radio", name=MB2)) or visible(page.get_by_text(MB2))
+    if item is not None:
+        return item
+    # Some forms label both products alike, with the cycle only on the group.
+    group = page.get_by_role("group", name=CYCLE)
+    for section in group.all():
+        item = visible(section.get_by_role("radio", name=CLOUD)) or visible(section.get_by_text(CLOUD))
+        if item is not None:
+            return item
+    return None
+
+
+def prepare_export(page, log, stop=None, timeout=120):
+    end = time.monotonic() + timeout
+    menu_opened = False
+    export_clicked = False
+    expanded = False
+    reported = False
+    log("Otváram panel Export údajov v téme Terén.")
+    while time.monotonic() < end:
+        if stop is not None and stop.is_set():
+            raise ValueError("Čakanie na Mapku bolo zastavené.")
+        proceed = visible(page.get_by_role("button", name=re.compile(r"^Pokračovať$", re.I)))
+        if proceed is not None:
+            proceed.click(timeout=2500)
+            page.wait_for_timeout(300)
+            continue
+        product = second_cycle_product(page)
+        if product is not None:
+            return product
+        cycle = visible(page.get_by_role("button", name=CYCLE))
+        if cycle is not None and not expanded and cycle.get_attribute("aria-expanded") != "true":
+            cycle.click(timeout=3000)
+            expanded = True
+        else:
+            action = visible(page.get_by_role("button", name=re.compile(r"^Export údajov$", re.I)))
+            if action is None:
+                action = visible(page.get_by_role("menuitem", name=re.compile("Export údajov", re.I))) or visible(page.get_by_role("link", name=re.compile("Export údajov", re.I)))
+            if action is None and menu_opened:
+                action = visible(page.get_by_text("Export údajov",exact=True))
+            if action is not None and not export_clicked:
+                action.click(timeout=3000)
+                export_clicked = True
+            elif not menu_opened and not export_clicked and not visible(page.get_by_text("Export údajov",exact=True)):
+                menu = visible(page.get_by_role("button", name=re.compile(r"menu|ponuka",re.I))) or visible(page.locator("button").filter(has_text=re.compile(r"^\s*menu\s*$",re.I)))
+                if menu is not None:
+                    menu.click(timeout=3000)
+                    menu_opened = True
+        if not reported and end-time.monotonic() < timeout-8:
+            log("Hľadám Mračno bodov druhého cyklu. Ak Chrome zobrazuje prihlásenie, dokonči ho v okne Mapky.")
+            reported = True
+        page.wait_for_timeout(400)
+    raise ValueError("V paneli Export údajov sa nezobrazilo mračno druhého cyklu. Skontroluj dostupnosť produktu v tejto lokalite.")
+
+
+def submit_order(page,lat,account,product,step):
+    step("Výber mračna bodov 2. cyklu")
+    product.click(timeout=10000)
+    step("Vyplnenie e-mailu")
     page.locator("input[type=email]:visible").fill(account)
+    step("Výber účelu použitia")
     purpose=page.locator("mat-select[name=dataUse]:visible,select[name=dataUse]:visible").first
     if purpose.evaluate("(e) => e.tagName")=="SELECT":
         opts=purpose.locator("option").all_text_contents()
@@ -184,32 +250,41 @@ def submit_order(page,lat,account):
     else:
         purpose.click()
         page.get_by_role("option",name=PURPOSE).first.click()
+    step("Potvrdenie licenčných podmienok")
     consent=page.get_by_role("checkbox",name=re.compile("licenč|podmienk",re.I))
     consent.first.check()
+    step("Označenie oblasti na mape")
     mark_area(page,lat)
+    step("Odoslanie vyznačenej oblasti")
     button=page.get_by_role("button",name=re.compile(r"^(Export(?:ovať)?|Odoslať(?: požiadavku)?)$",re.I)).last
     # Playwright waits for enabled. A single click avoids duplicate requests.
     button.click(timeout=12000)
 
 
-def open_export(lat,lon,account,log):
+def open_export(lat,lon,account,log,stop=None):
     from playwright.sync_api import sync_playwright
     url=f"https://zbgis.skgeodesy.sk/mapka/sk/teren/export?pos={lat:.7f},{lon:.7f},19"
     pw=sync_playwright().start()
     context=None
+    stage="Spustenie Google Chrome"
+    def step(label):
+        nonlocal stage
+        stage=label
+        log(label+"…")
     try:
-        profile=Path.home()/".roof_ai_studio"/"prehliadac-mapka"
-        context=pw.chromium.launch_persistent_context(str(profile),channel="msedge",headless=False,viewport={"width":1440,"height":960})
-        page=context.new_page()
+        step(stage)
+        profile=Path.home()/".roof_ai_studio"/"chrome-mapka"
+        context=pw.chromium.launch_persistent_context(str(profile),channel="chrome",headless=False,locale="sk-SK",viewport={"width":1440,"height":960})
+        page=context.pages[0] if context.pages else context.new_page()
+        page.set_default_timeout(12000)
+        step("Načítanie stránky Mapky")
         page.goto(url,wait_until="domcontentloaded",timeout=45000)
-        proceed=page.get_by_role("button",name="Pokračovať")
-        if proceed.count() and proceed.first.is_visible():proceed.first.click()
-        log("Vyberám druhý cyklus. Ak Mapka vyžaduje prihlásenie, dokonči ho v otvorenom okne.")
-        page.get_by_text(MB2).first.wait_for(timeout=120000)
-        submit_order(page,lat,account)
+        step("Otvorenie exportu a vyhľadanie produktu")
+        product=prepare_export(page,log,stop)
+        submit_order(page,lat,account,product,step)
         log("Kliknutie na odoslanie prebehlo. Čakám na e-mail s novým výrezom.")
         return pw,context
     except Exception as exc:
         if context:context.close()
         pw.stop()
-        raise RuntimeError("Objednávku druhého cyklu sa nepodarilo dokončiť. Skontroluj dostupnosť produktu a formulár Mapky. "+str(exc).splitlines()[0]) from exc
+        raise RuntimeError(f"Mapka sa zastavila pri kroku «{stage}». {str(exc).splitlines()[0]}") from exc
