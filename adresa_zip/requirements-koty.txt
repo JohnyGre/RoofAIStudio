@@ -1,0 +1,9 @@
+numpy
+scipy
+shapely>=2.1
+laspy[lazrs]>=2.5
+pyproj
+matplotlib
+scikit-learn
+playwright
+requests

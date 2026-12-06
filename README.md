@@ -1,5 +1,7 @@
 # RoofAIStudio
 
+**Windows · Od adresy po kótovaný ZIP.** Dvojklikom spustite `Spustit_RoofAI_Koty.cmd`. Miniaplikácia prepojí export druhého cyklu z Mapky, príjem cez Gmail a lokálne kótovanie strechy. Vie otvoriť aj existujúci ZIP, LAS alebo LAZ. [Použitie a nastavenia](adresa_zip/Ako_spustit.md).
+
 Automatické modelovanie striech: **z adresy/GPS** vyrobí roviny strechy, klasifikované hrany
 (odkvap / hrebeň / nárožie / úžľabie / štít), presné polygóny v S-JTSK a balík výstupov
 (JSON kontrakt, DXF, HTML report, izometrický výkres, GeoTIFF, GeoJSON). Beží **lokálne** a **deterministicky**.
