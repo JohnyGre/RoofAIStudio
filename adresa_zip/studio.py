@@ -44,9 +44,14 @@ class Studio:
                 if "model.json" in z.namelist():
                     self.load(paths[0]);self.log=["Výkres je otvorený."];return
         addr=params["address"].strip()
-        account=params["email"].strip() or default_account()
-        password=params["password"] or os.getenv("GMAIL_APP_PASSWORD","")
-        if not addr or (not paths and not (account and password)):raise ValueError("Zadaj adresu a pre Mapku aj Gmail s heslom aplikácie.")
+        account = password = ""
+        if not paths:
+            if not addr:
+                raise ValueError("Pre nový výrez z Mapky zadaj adresu domu.")
+            account = params["email"].strip() or default_account()
+            password = params["password"] or os.getenv("GMAIL_APP_PASSWORD", "")
+            if not (account and password):
+                raise ValueError("Pre doručenie nového výrezu vyplň Gmail a heslo aplikácie.")
         self.stop.clear();self.busy=True;self.log=["Začínam spracovanie…"]
         threading.Thread(target=process_job,args=(self,addr,params["gps"],account,password,paths,params["flat"]),daemon=True).start()
 
