@@ -1,7 +1,7 @@
 """Offline regression for the delayed export menu and identical product names."""
 import unittest
 from playwright.sync_api import sync_playwright
-from mapka_prijem import prepare_export,submit_order,select_purpose
+from mapka_prijem import prepare_export,submit_order,select_purpose,confirm_licence
 
 class ChromeExportTest(unittest.TestCase):
     def test_delayed_menu_and_cycle_selection(self):
@@ -43,6 +43,44 @@ class ChromeExportTest(unittest.TestCase):
 <mat-option onclick="document.querySelector('mat-select').textContent=this.textContent;list.hidden=true">Modelovanie a vizualizácia v 3D</mat-option></div>""")
                 select_purpose(page,lambda _:None)
                 self.assertEqual(page.get_by_role("combobox").inner_text(),"Modelovanie a vizualizácia v 3D")
+            finally:
+                browser.close()
+
+    def test_licence_separate_text_and_overlay(self):
+        with sync_playwright() as runner:
+            browser=runner.chromium.launch(channel="chrome",headless=True)
+            try:
+                page=browser.new_page()
+                page.set_content("""
+<form><label><input id="other" type="checkbox">Zapnúť vrstvu</label>
+<div><mat-checkbox><input id="lic" type="checkbox" onchange="window.changes=(window.changes||0)+1"></mat-checkbox>
+<span>Súhlasím s <a href="#">podmienkami používania údajov</a></span></div></form>
+<div style="position:fixed;inset:0"></div>""")
+                for _ in range(2):
+                    confirm_licence(page,lambda _:None)
+                self.assertTrue(page.locator("#lic").is_checked())
+                self.assertFalse(page.locator("#other").is_checked())
+                self.assertEqual(page.evaluate("window.changes"),1)
+            finally:
+                browser.close()
+
+    def test_unrecognised_form_waits_for_manual_confirmation(self):
+        with sync_playwright() as runner:
+            browser=runner.chromium.launch(channel="chrome",headless=True)
+            try:
+                page=browser.new_page()
+                page.set_content('<input type="checkbox" id="a"><input type="checkbox" id="b">')
+                page.evaluate("""() => {
+                    const timer=setInterval(() => {
+                        const help=document.querySelector('#roofai-licence-help button');
+                        if(help){ clearInterval(timer); document.querySelector('#b').click(); help.click(); }
+                    },100);
+                }""")
+                steps=[]
+                confirm_licence(page,steps.append)
+                self.assertTrue(steps)
+                self.assertTrue(page.locator("#b").is_checked())
+                self.assertFalse(page.locator("#a").is_checked())
             finally:
                 browser.close()
 
