@@ -117,6 +117,7 @@ def process_job(session,address,gps,account,password,files,flat=False):
         with tempfile.TemporaryDirectory(dir=DATA) as temp:
             stage=Path(temp);found=None
             if not files:
+                log("Overujem prihlásenie do Gmailu pred objednaním výrezu…")
                 marker=checkpoint(account,password)
                 settings=Path.home()/".roof_ai_studio"/"koty-gmail.txt"
                 settings.parent.mkdir(parents=True,exist_ok=True)
