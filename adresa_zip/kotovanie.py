@@ -13,8 +13,27 @@ TYPES={"h":"hrebeň","n":"nárožie","u":"úžľabie","o":"odkvap","s":"štít"}
 JTSK=CRS.from_epsg(8353)
 
 
-def building(files,lat,lon):
-    origin=np.array(Transformer.from_crs(4326,JTSK,always_xy=True).transform(lon,lat))
+def cloud_center(files):
+    bounds = []
+    for path in files:
+        with laspy.open(path) as reader:
+            header = reader.header
+            if header.point_count == 0:
+                continue
+            crs = header.parse_crs()
+            if crs is None and "jtsk03" not in path.name.lower():
+                raise ValueError(f"Chýba súradnicový systém súboru {path.name}.")
+            transform = Transformer.from_crs(crs or JTSK, JTSK, always_xy=True)
+            bounds.append(transform.transform_bounds(*header.mins[:2], *header.maxs[:2]))
+    if not bounds:
+        raise ValueError("Súbory neobsahujú žiadne body.")
+    bounds = np.asarray(bounds)
+    return (bounds[:, :2].min(axis=0) + bounds[:, 2:].max(axis=0)) / 2
+
+
+def building(files,lat=None,lon=None):
+    automatic = lat is None and lon is None
+    origin=cloud_center(files) if automatic else np.array(Transformer.from_crs(4326,JTSK,always_xy=True).transform(lon,lat))
     chunks=[]
     used=[]
     for f in files:
@@ -44,7 +63,7 @@ def building(files,lat,lon):
     sizes=np.bincount(groups);valid=sizes[groups]>=100
     if not valid.any():return None
     idx=np.flatnonzero(valid)[np.argmin(np.linalg.norm(p[valid,:2],axis=1))]
-    if np.linalg.norm(p[idx,:2])>6:return None
+    if not automatic and np.linalg.norm(p[idx,:2])>6:return None
     p=p[groups==groups[idx]]
     if np.max(abs(p[:,:2]))>=89:raise ValueError("Budova zasahuje za pracovný výrez 180 m.")
     z0=float(np.floor(p[:,2].min()));p[:,2]-=z0
