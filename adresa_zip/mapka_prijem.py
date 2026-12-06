@@ -142,7 +142,7 @@ def wait_export(account,password,marker,folder,has_building,log,stop):
 
 
 MB2 = re.compile(r"(?:mračn[áo]|mracn[ao])\s+bodov\s*(?:2[.,]0|\(?(?:2\.|II\.)\s*cyklus)",re.I)
-PURPOSE = re.compile(r"3\s*D\s+modelovanie\s+a\s+zobrazovanie",re.I)
+PURPOSE = re.compile(r"(?=.*\b3\s*[-–]?\s*d\b)(?=.*\bmodel(?:ov|y|ing))", re.I | re.S)
 
 
 def mark_area(page,lat):
@@ -235,21 +235,65 @@ def prepare_export(page, log, stop=None, timeout=120):
     raise ValueError("V paneli Export údajov sa nezobrazilo mračno druhého cyklu. Skontroluj dostupnosť produktu v tejto lokalite.")
 
 
+def select_purpose(page, step):
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout, expect
+
+    selector = ", ".join(
+        f"{tag}[{attr}=dataUse]:visible"
+        for tag in ("select", "mat-select", "[role=combobox]")
+        for attr in ("name", "formcontrolname")
+    )
+    field = page.locator(selector).or_(page.get_by_role("combobox", name=re.compile(r"účel", re.I))).first
+    expect(field).to_be_visible(timeout=12000)
+    if field.evaluate("e => e.tagName") == "SELECT":
+        options = field.locator("option").filter(has_text=PURPOSE)
+        expect(options.first).to_be_attached(timeout=5000)
+        if options.count() != 1:
+            raise ValueError("Formulár ponúka viac účelov pre 3D modelovanie.")
+        field.select_option(index=options.first.evaluate("e => e.index"))
+        expect(field.locator("option:checked")).to_have_text(PURPOSE)
+        return
+    if PURPOSE.search(field.inner_text()):
+        return
+    step("Otvorenie ponuky účelov")
+    options = page.locator('mat-option:visible, [role="option"]:visible')
+    if field.get_attribute("aria-expanded") != "true":
+        # Material supports opening a focused select with Enter even when a
+        # floating label or a transparent overlay intercepts pointer events.
+        field.focus()
+        field.press("Enter")
+        try:
+            options.first.wait_for(state="visible", timeout=2000)
+        except PlaywrightTimeout:
+            if field.get_attribute("aria-expanded") != "true":
+                field.click(timeout=4000)
+    options.first.wait_for(state="visible", timeout=8000)
+    step("Vyhľadanie možnosti pre 3D modelovanie")
+    choices = options.filter(has_text=PURPOSE)
+    try:
+        choices.first.wait_for(state="visible", timeout=3000)
+    except PlaywrightTimeout:
+        labels = " | ".join(" ".join(t.split()) for t in options.all_inner_texts())
+        raise ValueError("Ponuka neobsahuje rozpoznaný účel 3D modelovania. Možnosti: " + labels[:500]) from None
+    if choices.count() != 1:
+        raise ValueError("Výber účelu nie je jednoznačný: " + " | ".join(choices.all_inner_texts())[:500])
+    option = choices.first
+    try:
+        option.click(timeout=3000)
+    except PlaywrightTimeout:
+        if not PURPOSE.search(field.inner_text()):
+            option.evaluate("e => e.click()")
+    step("Overenie zvoleného účelu")
+    expect(field).to_contain_text(PURPOSE, timeout=5000)
+
+
 def submit_order(page,lat,account,product,step):
     step("Výber mračna bodov 2. cyklu")
     product.click(timeout=10000)
     step("Vyplnenie e-mailu")
     page.locator("input[type=email]:visible").fill(account)
     step("Výber účelu použitia")
-    purpose=page.locator("mat-select[name=dataUse]:visible,select[name=dataUse]:visible").first
-    if purpose.evaluate("(e) => e.tagName")=="SELECT":
-        opts=purpose.locator("option").all_text_contents()
-        choice=next((o for o in opts if PURPOSE.search(o)),None)
-        if not choice:raise ValueError("Formulár neponúka účel 3D modelovanie a zobrazovanie.")
-        purpose.select_option(label=choice)
-    else:
-        purpose.click()
-        page.get_by_role("option",name=PURPOSE).first.click()
+    select_purpose(page, step)
     step("Potvrdenie licenčných podmienok")
     consent=page.get_by_role("checkbox",name=re.compile("licenč|podmienk",re.I))
     consent.first.check()
