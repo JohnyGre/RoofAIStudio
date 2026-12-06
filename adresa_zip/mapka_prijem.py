@@ -296,7 +296,93 @@ def select_purpose(page, step):
     expect(field).to_contain_text(PURPOSE, timeout=5000)
 
 
-def submit_order(page,lat,account,product,step):
+def licence_control(page):
+    # Prefer an accessible name. Material can also render the legal link beside
+    # an unnamed checkbox, inside a small shared form row.
+    words = re.compile(r"licen[čcs]|podmien|podmín|licen[cs]e|terms of use", re.I)
+    named = page.get_by_role("checkbox", name=words)
+    if named.count() == 1:
+        return named
+    controls = page.locator("input[type=checkbox], [role=checkbox]:not(:has(input[type=checkbox]))")
+    matches = []
+    for control in controls.all():
+        context = control.evaluate("""el => {
+            const visible = e => e && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
+            const host = el.closest('mat-checkbox,label') || el;
+            if (!visible(host) && !visible(el.parentElement)) return '';
+            const own = [el.getAttribute('aria-label'), el.name, el.id,
+                el.getAttribute('formcontrolname'), host.getAttribute('formcontrolname'),
+                ...(el.labels || [])].map(x => typeof x === 'string' ? x : x?.textContent || '').join(' ');
+            const texts = [own];
+            for (let row = host, n = 0; row && n < 4; row = row.parentElement, n++) {
+                if (row.matches('body, html, form, main') ||
+                    row.querySelectorAll('input[type=checkbox], [role=checkbox]:not(:has(input[type=checkbox]))').length > 1 ||
+                    row.querySelector('input[type=email],select,mat-select')) break;
+                const text = (row.innerText || '').trim();
+                if (text.length > 400) break;
+                texts.push(text);
+            }
+            return texts.join(' ');
+        }""")
+        if words.search(context):
+            matches.append(control)
+    return matches[0] if len(matches) == 1 else None
+
+
+def confirm_licence(page, step, stop=None):
+    from playwright.sync_api import Error as PlaywrightError
+
+    end = time.monotonic() + 5
+    control = licence_control(page)
+    while control is None and time.monotonic() < end:
+        page.wait_for_timeout(250)
+        control = licence_control(page)
+    if control is not None:
+        if control.is_checked():
+            return
+        try:
+            control.check(timeout=1800)
+        except PlaywrightError:
+            if page.is_closed():
+                raise
+            if control.is_enabled() and not control.is_checked():
+                control.evaluate("e => e.click()")
+        if control.is_checked():
+            return
+
+    # Leave the live form available when the portal changes its markup.
+    step("V okne Mapky zaškrtni licenčné podmienky a potvrď voľbu v paneli RoofAI")
+    page.evaluate("""() => {
+        const panel = document.createElement('aside');
+        panel.id = 'roofai-licence-help';
+        Object.assign(panel.style,{position:'fixed',right:'16px',bottom:'16px',zIndex:'2147483647',
+            background:'white',color:'#15352a',padding:'14px',maxWidth:'300px',boxShadow:'0 2px 15px #777'});
+        panel.textContent = 'RoofAI: V exportnom formulári skontroluj a zaškrtni súhlas s licenčnými podmienkami. ';
+        const done = document.createElement('button');
+        done.type = 'button'; done.textContent = 'Potvrdzujem zaškrtnutie';
+        done.onclick = () => { panel.dataset.done = 'yes'; };
+        panel.append(done); document.body.append(panel);
+    }""")
+    panel = page.locator("#roofai-licence-help")
+    try:
+        end = time.monotonic() + 180
+        while time.monotonic() < end:
+            if stop is not None and stop.is_set():
+                raise ValueError("Čakanie na potvrdenie licencie bolo zastavené.")
+            if panel.get_attribute("data-done") == "yes":
+                current = licence_control(page)
+                if current is None or current.is_checked():
+                    return
+                panel.evaluate("el => delete el.dataset.done")
+                step("Mapka stále zobrazuje prázdne políčko licencie")
+            page.wait_for_timeout(300)
+        raise ValueError("Uplynul čas na potvrdenie licenčných podmienok v Mapke.")
+    finally:
+        if not page.is_closed():
+            panel.evaluate("el => el.remove()")
+
+
+def submit_order(page,lat,account,product,step,stop=None):
     step("Výber mračna bodov 2. cyklu")
     product.click(timeout=10000)
     step("Vyplnenie e-mailu")
@@ -304,8 +390,7 @@ def submit_order(page,lat,account,product,step):
     step("Výber účelu použitia")
     select_purpose(page, step)
     step("Potvrdenie licenčných podmienok")
-    consent=page.get_by_role("checkbox",name=re.compile("licenč|podmienk",re.I))
-    consent.first.check()
+    confirm_licence(page,step,stop)
     step("Označenie oblasti na mape")
     mark_area(page,lat)
     step("Odoslanie vyznačenej oblasti")
@@ -334,7 +419,7 @@ def open_export(lat,lon,account,log,stop=None):
         page.goto(url,wait_until="domcontentloaded",timeout=45000)
         step("Otvorenie exportu a vyhľadanie produktu")
         product=prepare_export(page,log,stop)
-        submit_order(page,lat,account,product,step)
+        submit_order(page,lat,account,product,step,stop)
         log("Kliknutie na odoslanie prebehlo. Čakám na e-mail s novým výrezom.")
         return pw,context
     except Exception as exc:
