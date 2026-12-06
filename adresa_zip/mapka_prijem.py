@@ -202,6 +202,15 @@ def second_cycle_product(page):
 
 
 def prepare_export(page, log, stop=None, timeout=120):
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
+    def try_click(control):
+        try:
+            control.click(timeout=1500)
+            return True
+        except PlaywrightTimeout:
+            return False
+
     end = time.monotonic() + timeout
     menu_opened = False
     export_clicked = False
@@ -213,16 +222,15 @@ def prepare_export(page, log, stop=None, timeout=120):
             raise ValueError("Čakanie na Mapku bolo zastavené.")
         proceed = visible(page.get_by_role("button", name=re.compile(r"^Pokračovať$", re.I)))
         if proceed is not None:
-            proceed.click(timeout=2500)
-            page.wait_for_timeout(300)
-            continue
+            if try_click(proceed):
+                page.wait_for_timeout(300)
+                continue
         product = second_cycle_product(page)
         if product is not None:
             return product
         cycle = visible(page.get_by_role("button", name=CYCLE))
         if cycle is not None and not expanded and cycle.get_attribute("aria-expanded") != "true":
-            cycle.click(timeout=3000)
-            expanded = True
+            expanded = try_click(cycle)
         else:
             action = visible(page.get_by_role("button", name=re.compile(r"^Export údajov$", re.I)))
             if action is None:
@@ -230,13 +238,11 @@ def prepare_export(page, log, stop=None, timeout=120):
             if action is None and menu_opened:
                 action = visible(page.get_by_text("Export údajov",exact=True))
             if action is not None and not export_clicked:
-                action.click(timeout=3000)
-                export_clicked = True
+                export_clicked = try_click(action)
             elif not menu_opened and not export_clicked and not visible(page.get_by_text("Export údajov",exact=True)):
                 menu = visible(page.get_by_role("button", name=re.compile(r"menu|ponuka",re.I))) or visible(page.locator("button").filter(has_text=re.compile(r"^\s*menu\s*$",re.I)))
                 if menu is not None:
-                    menu.click(timeout=3000)
-                    menu_opened = True
+                    menu_opened = try_click(menu)
         if not reported and end-time.monotonic() < timeout-8:
             log("Hľadám Mračno bodov druhého cyklu. Ak Chrome zobrazuje prihlásenie, dokonči ho v okne Mapky.")
             reported = True
