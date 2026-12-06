@@ -102,7 +102,17 @@ def process_job(session,address,gps,account,password,files,flat=False):
     log=lambda s:session.events.put(("log",s))
     result=None;browser=None
     try:
-        log("Hľadám presný adresný bod…");lat,lon=locate(address,gps);log(f"GPS: {lat:.7f}, {lon:.7f}")
+        automatic = bool(files) and not (address.strip() or gps.strip())
+        if automatic:
+            lat = lon = None
+            log("Čítam súradnice zo súborov. Vyberám budovu najbližšie k stredu výrezu.")
+        else:
+            log("Určujem polohu budovy…")
+            lat, lon = locate(address, gps)
+            log(f"GPS: {lat:.7f}, {lon:.7f}")
+        if not address and files:
+            name = re.sub(r"^[0-9a-f]{32}_", "", files[0].stem)
+            address = f"{name} · " + ("stred výrezu" if automatic else "výber podľa GPS")
         DATA.mkdir(parents=True,exist_ok=True)
         with tempfile.TemporaryDirectory(dir=DATA) as temp:
             stage=Path(temp);found=None
@@ -129,7 +139,9 @@ def process_job(session,address,gps,account,password,files,flat=False):
                                 import shutil
                                 with archive.open(entry) as src,local.open("wb") as dst:shutil.copyfileobj(src,dst)
                                 expanded.append(local)
-                found=building(expanded,lat,lon) if expanded else None
+                if not expanded:
+                    raise ValueError("ZIP neobsahuje LAZ, LAS ani hotový model.json.")
+                found=building(expanded,lat,lon)
             if not found:raise ValueError("Pri adrese nie je dosť bodov budovy triedy 6. Over GPS a rozsah výrezu.")
             if session.stop.is_set():raise ValueError("Zastavené.")
             log(f"Vybraných {len(found[0])} bodov. Počítam roviny, hrany a kóty…")
