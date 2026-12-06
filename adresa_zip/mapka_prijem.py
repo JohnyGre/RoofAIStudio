@@ -81,13 +81,22 @@ def download(url, folder):
 def inbox(account,password):
     mail = imaplib.IMAP4_SSL("imap.gmail.com",timeout=20)
     try:
-        mail.login(account,password)
+        try:
+            # Google displays app passwords in groups when copied.
+            mail.login(account.strip(), "".join(password.split()))
+        except imaplib.IMAP4.error as exc:
+            if "AUTHENTICATIONFAILED" not in str(exc).upper():
+                raise
+            raise ValueError("Gmail odmietol prihlásenie. Skontroluj adresu schránky a vlož do poľa Heslo aplikácie 16-znakové heslo aplikácie vytvorené pre tento účet Google.") from None
         typ,_ = mail.select("INBOX",readonly=True)
         if typ!="OK":
             raise ValueError("Gmail nesprístupnil doručenú poštu.")
         return mail
     except Exception:
-        mail.logout()
+        try:
+            mail.logout()
+        except (OSError, imaplib.IMAP4.error):
+            pass
         raise
 
 
