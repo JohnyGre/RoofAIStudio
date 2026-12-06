@@ -10,8 +10,8 @@ class ChromeExportTest(unittest.TestCase):
             try:
                 page=browser.new_page()
                 page.set_content("""
-<button aria-label="Menu" onclick="setTimeout(()=>document.querySelector('#exp').hidden=false,150)">Menu</button>
-<button id="exp" hidden onclick="document.querySelector('main').hidden=false">Export údajov</button>
+<button aria-label="Menu" onclick="setTimeout(()=>{document.querySelector('#exp').hidden=false;setTimeout(()=>document.querySelector('#exp').disabled=false,1900)},150)">Menu</button>
+<button id="exp" hidden disabled onclick="document.querySelector('main').hidden=false">Export údajov</button>
 <main hidden><label><input type="radio" name="q" id="old">Mračno bodov</label>
 <fieldset><legend>2. cyklus (2022 – 2026)</legend><label><input type="radio" name="q" id="new">Mračno bodov</label></fieldset>
 <input type="email"><select name="dataUse"><option>Iný účel</option><option>3D modelovanie a zobrazovanie</option></select>
