@@ -1,7 +1,7 @@
 """Offline regression for the delayed export menu and identical product names."""
 import unittest
 from playwright.sync_api import sync_playwright
-from mapka_prijem import prepare_export,submit_order
+from mapka_prijem import prepare_export,submit_order,select_purpose
 
 class ChromeExportTest(unittest.TestCase):
     def test_delayed_menu_and_cycle_selection(self):
@@ -25,6 +25,24 @@ class ChromeExportTest(unittest.TestCase):
                 self.assertFalse(page.locator("#old").is_checked())
                 self.assertGreaterEqual(page.evaluate("window.vertices"),4)
                 self.assertEqual(page.evaluate("window.sent"),1)
+            finally:
+                browser.close()
+
+    def test_material_purpose_with_overlay_and_hidden_option(self):
+        with sync_playwright() as runner:
+            browser=runner.chromium.launch(channel="chrome",headless=True)
+            try:
+                page=browser.new_page()
+                page.set_content("""
+<mat-select formcontrolname="dataUse" tabindex="0" role="combobox" aria-label="Účel"
+ onkeydown="if(event.key==='Enter'){this.setAttribute('aria-expanded','true');list.hidden=false}">
+ Vyberte účel</mat-select>
+<div style="position:fixed;inset:0;z-index:3"></div>
+<mat-option hidden>3D modelovanie a zobrazovanie</mat-option>
+<div id="list" hidden><mat-option>Iné</mat-option>
+<mat-option onclick="document.querySelector('mat-select').textContent=this.textContent;list.hidden=true">Modelovanie a vizualizácia v 3D</mat-option></div>""")
+                select_purpose(page,lambda _:None)
+                self.assertEqual(page.get_by_role("combobox").inner_text(),"Modelovanie a vizualizácia v 3D")
             finally:
                 browser.close()
 
