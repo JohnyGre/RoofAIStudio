@@ -11,3 +11,5 @@ Program sleduje nové správy od okamihu pred objednávkou a sťahuje odkazy pos
 Geometria a kótovanie sú vlastná implementácia založená na priesečniciach rovín. Údaje v PDF sú odhady z LiDAR. Ak model obsahuje viac výškových úrovní, v model.json skontrolujte prekryv pôdorysov pred použitím súčtu plôch na objednávku materiálu.
 
 V pôdoryse kliknite na hranu pre zobrazenie rezu a na plochu pre jej výmeru. Na karte 3D potiahnutím model otočíte. Jedna kóta medzi rohmi pridá pôdorysnú vzdialenosť medzi dvoma rohmi rovnakého obrysu. Späť odstráni poslednú kontrolnú kótu. Exportovať ZIP uloží kontrola.pdf, koty_kontrola.csv a model s pridanými kótami. Automatický výkaz a výkres zostávajú v ZIP ako podklad. Nové zákazky ukladajú merané body pre interaktívne rezy.
+
+Pri vlastnom LAZ, LAS alebo ZIP z Mapky stačí vybrať súbor a stlačiť Otvoriť. Bez adresy a GPS sa použije budova najbližšie k stredu výrezu. Pri viacerých budovách zadajte GPS bod na požadovanej streche alebo adresu. Gmail sa používa iba na objednávku nového výrezu.
