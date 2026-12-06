@@ -384,7 +384,18 @@ def confirm_licence(page, step, stop=None):
 
 def submit_order(page,lat,account,product,step,stop=None):
     step("Výber mračna bodov 2. cyklu")
-    product.click(timeout=10000)
+    from playwright.sync_api import expect
+    if product.get_attribute("type") == "radio":
+        expect(product).to_be_enabled(timeout=10000)
+        control_id = product.get_attribute("id")
+        label = page.locator(f'label[for="{control_id}"]:visible') if control_id else None
+        if label is not None and label.count() == 1:
+            label.click(timeout=5000)
+        else:
+            product.check(timeout=5000)
+        expect(product).to_be_checked()
+    else:
+        product.click(timeout=10000)
     step("Vyplnenie e-mailu")
     page.locator("input[type=email]:visible").fill(account)
     step("Výber účelu použitia")
